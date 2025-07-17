@@ -1,0 +1,30 @@
+import { Entity, PrimaryColumn, Column, OneToOne, JoinColumn } from 'typeorm';
+import { User } from './user.entity';
+
+export enum Gender {
+    MALE = 'male',
+    FEMALE = 'female',
+    OTHER = 'other',
+}
+
+@Entity()
+export class Patient {
+    @PrimaryColumn()
+    id: number;
+
+    @Column({
+        type: 'enum',
+        enum: Gender,
+    })
+    gender: Gender;
+
+    @Column({ type: 'int', nullable: true })
+    age: number;
+
+    @Column({ type: 'int', nullable: true })
+    weight: number;
+
+    @OneToOne(() => User)
+    @JoinColumn({ name: 'id' })
+    user: User;
+}
