@@ -7,6 +7,9 @@ export class User {
     @PrimaryGeneratedColumn()
     id: number;
 
+    @Column({ nullable: true })
+    name: string;
+
     @Column({ unique: true })
     email: string;
 
@@ -16,9 +19,9 @@ export class User {
     @Column({ type: 'enum', enum: ['doctor', 'patient'], default: 'patient' })
     role: string;
 
-    @OneToOne(() => Doctor, doctor => doctor.user, { nullable: true })
-    doctor: Doctor;
-
-    @OneToOne(() => Patient, patient => patient.user, { nullable: true })
+    @OneToOne(() => Patient, (patient) => patient.user, { cascade: true, eager: true })
     patient: Patient;
+
+    @OneToOne(() => Doctor, (doctor) => doctor.user, { cascade: true, eager: true })
+    doctor: Doctor;
 }

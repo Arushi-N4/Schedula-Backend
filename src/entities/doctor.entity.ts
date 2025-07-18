@@ -6,7 +6,10 @@ export class Doctor {
     @PrimaryColumn()
     id: number;
 
-    @Column({ unique: true })
+    @Column()
+    name: string;
+
+    @Column({})
     experience: string;
 
     @Column()

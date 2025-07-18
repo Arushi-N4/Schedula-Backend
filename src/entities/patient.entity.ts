@@ -12,6 +12,9 @@ export class Patient {
     @PrimaryColumn()
     id: number;
 
+    @Column()
+    name: string;
+
     @Column({
         type: 'enum',
         enum: Gender,
