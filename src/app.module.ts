@@ -9,6 +9,7 @@ import { Patient } from './entities/patient.entity';
 import { AuthService } from './auth/auth.service';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
+import { DoctorModule } from './doctor/doctor.module';
 
 @Module({
   imports: [
@@ -32,7 +33,7 @@ import { UserModule } from './user/user.module';
       inject: [ConfigService],
     }),
     AuthModule,
-    UserModule,
+    UserModule, DoctorModule
   ],
   controllers: [AppController],
   providers: [AppService, AuthService],
