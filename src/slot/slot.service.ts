@@ -26,7 +26,7 @@ export class SlotService {
         });
         return slots.map((slot) => ({
             slotid: slot.id,
-            date: slot.date,
+            date: slot.date!,
             startTime: slot.startTime,
             endTime: slot.endTime,
             mode: slot.mode,

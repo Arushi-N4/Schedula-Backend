@@ -1,6 +1,7 @@
 import { Entity, PrimaryColumn, Column, OneToOne, OneToMany, JoinColumn } from 'typeorm';
 import { User } from './user.entity';
 import { Slot } from './slot.entity';
+import { Availability } from './availability.entity';
 
 @Entity()
 export class Doctor {
@@ -22,4 +23,7 @@ export class Doctor {
 
     @OneToMany(() => Slot, (slot) => slot.doctor)
     slots: Slot[];
+
+    @OneToMany(() => Availability, availability => availability.doctor)
+    availabilities: Availability[];
 }

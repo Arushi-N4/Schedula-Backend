@@ -12,6 +12,7 @@ import { UserModule } from './user/user.module';
 import { DoctorModule } from './doctor/doctor.module';
 import { SlotModule } from './slot/slot.module';
 import { Slot } from './entities/slot.entity';
+import { Availability } from './entities/availability.entity';
 
 
 @Module({
@@ -30,7 +31,7 @@ import { Slot } from './entities/slot.entity';
         username: config.get('DB_USERNAME'),
         password: config.get('DB_PASSWORD'),
         database: config.get('DB_DATABASE'),
-        entities: [User, Doctor, Patient, Slot],
+        entities: [User, Doctor, Patient, Slot, Availability],
         synchronize: false,
       }),
       inject: [ConfigService],

@@ -7,6 +7,8 @@ import { AddSlotDto } from 'src/auth/dto/add-slot.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/auth/role.guard';
 import { Roles } from 'src/auth/roles.decorator';
+import { CreateAvailabilityDto } from 'src/auth/dto/create-availability.dto';
+import { CreateWaveSlotsDto } from 'src/auth/dto/create-wave-slot.dto';
 
 @Controller('api/doctors')
 export class DoctorController {
@@ -43,4 +45,24 @@ export class DoctorController {
         const doctorId = req.user.id;
         return this.doctorService.deleteSlot(doctorId, slotId);
     }
+
+    @Get(':id/availabilities')
+    async getDoctorAvailability(@Param('id', ParseIntPipe) id: number) {
+        return this.doctorService.getAvailabilities(id);
+    }
+
+    @Post(':id/availability')
+    @UseGuards(AuthGuard('jwt'), RoleGuard)
+    @Roles('doctor')
+    createAvailability(@Param('id', ParseIntPipe) id: number, @Body() dto: CreateAvailabilityDto) {
+        return this.doctorService.createAvailability(id, dto);
+    }
+
+    @Post('me/availability/:availabilityId/slots')
+    @UseGuards(AuthGuard('jwt'), RoleGuard)
+    @Roles('doctor')
+    createWaveSlots(@Param('availabilityId', ParseIntPipe) availabilityId: number, @Body() dto: CreateWaveSlotsDto, @Req() req) {
+        return this.doctorService.createSlotsForAvailability(req.user.id, availabilityId, dto);
+    }
+
 }
