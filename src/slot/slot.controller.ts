@@ -1,13 +1,17 @@
 
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
 import { SlotService } from './slot.service';
 
-@Controller('api/doctors/:id/slots')
+
+@Controller('api/doctors')
 export class SlotController {
     constructor(private readonly slotService: SlotService) { }
 
-    @Get()
-    getDoctorSlots(@Param('id') id: string) {
-        return this.slotService.getSlotsForDoctor(+id);
+    @Get(':id/availability/:availabilityId/slots')
+    async getSlotsForAvailability(
+        @Param('id', ParseIntPipe) id: number,
+        @Param('availabilityId', ParseIntPipe) availabilityId: number
+    ) {
+        return this.slotService.getSlotsForAvailability(id, availabilityId);
     }
 }

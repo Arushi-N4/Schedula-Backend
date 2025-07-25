@@ -1,46 +1,39 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Doctor } from 'src/entities/doctor.entity';
-import { AddSlotDto } from 'src/auth/dto/add-slot.dto';
 import { Slot } from 'src/entities/slot.entity';
-import { Repository } from 'typeorm';
+import { Repository, IsNull } from 'typeorm';
 import { Availability } from 'src/entities/availability.entity';
 import { CreateAvailabilityDto } from 'src/auth/dto/create-availability.dto';
 import { CreateWaveSlotsDto } from 'src/auth/dto/create-wave-slot.dto';
+import * as moment from 'moment';
+import { formatToAmPm } from 'src/utils/time-format.util';
 
-export class DoctorResponseDto {
-    name: string;
-}
-export class DoctorInfo {
-    id: number;
-    name: string;
-    experience: string;
-    specialization: string;
+function normalizeTo24Hour(time: string): string {
+    const parsed = moment(time.trim(), ['h:mm A', 'hh:mm A', 'HH:mm'], true);
+    if (!parsed.isValid()) {
+        throw new BadRequestException(`Invalid time format: ${time}`);
+    }
+    return parsed.format('HH:mm');
 }
 
-export class SlotResponseDto {
-    date: string;
-    startTime: string;
-    endTime: string;
-    mode: 'stream' | 'wave';
-    maxBookings: number;
-}
 @Injectable()
 export class DoctorService {
     constructor(
         @InjectRepository(Doctor) private doctorRepository: Repository<Doctor>,
         @InjectRepository(Slot) private slotRepository: Repository<Slot>,
-        @InjectRepository(Availability) private availabilityRepository: Repository<Availability>
+        @InjectRepository(Availability)
+        private availabilityRepository: Repository<Availability>,
     ) { }
 
-    async findAll(): Promise<DoctorResponseDto[]> {
+    async findAll() {
         const doctors = await this.doctorRepository.find();
         return doctors.map((doc) => ({
-            name: doc.name
+            name: doc.name,
         }));
     }
 
-    async findOne(id: number): Promise<DoctorInfo> {
+    async findOne(id: number) {
         const doctor = await this.doctorRepository.findOne({ where: { id } });
         if (!doctor) throw new NotFoundException('Doctor not found');
         return {
@@ -51,63 +44,11 @@ export class DoctorService {
         };
     }
 
-    async addSlot(doctorId: number, dto: AddSlotDto) {
-        const doctor = await this.doctorRepository.findOne({ where: { id: doctorId } });
-        if (!doctor) throw new NotFoundException('Doctor not found');
-
-        if (dto.mode === 'stream' && dto.maxBookings !== 1) {
-            throw new BadRequestException('Stream mode only allows maxBookings = 1 (patient per slot)');
-        }
-
-        if (dto.date) {
-            const existingSlot = await this.slotRepository.findOne({
-                where: {
-                    doctor: { id: doctorId },
-                    date: dto.date,
-                    startTime: dto.startTime,
-                    endTime: dto.endTime,
-                    mode: dto.mode,
-                },
-            });
-
-            if (existingSlot) {
-                throw new ConflictException('This slot already exists');
-            }
-        }
-
-        const slot = this.slotRepository.create({
-            ...dto,
-            doctor,
-        });
-
-        const saved = await this.slotRepository.save(slot);
-        const { id, date, startTime, endTime, mode, maxBookings } = saved;
-
-        return { id, date, startTime, endTime, mode, maxBookings };
-    }
-
-
-
-    async findDoctorByUserId(userId: number): Promise<Doctor | null> {
+    async findDoctorByUserId(userId: number) {
         return await this.doctorRepository.findOne({
             where: { user: { id: userId } },
             relations: ['user'],
         });
-    }
-
-    async deleteSlot(doctorId: number, slotId: number) {
-        const slot = await this.slotRepository.findOne({
-            where: {
-                id: slotId,
-                doctor: { id: doctorId },
-            },
-            relations: ['doctor'],
-        });
-        if (!slot) {
-            throw new NotFoundException('Slot not found or does not belong to doctor');
-        }
-        await this.slotRepository.remove(slot);
-        return { message: 'Slot deleted successfully' };
     }
 
     async createAvailability(doctorId: number, dto: CreateAvailabilityDto) {
@@ -117,42 +58,68 @@ export class DoctorService {
         if (!dto.date && !dto.weekday) {
             throw new BadRequestException('At least one of date or weekday must be provided');
         }
+
+        const consultingStart = normalizeTo24Hour(dto.consultingStartTime);
+        const consultingEnd = normalizeTo24Hour(dto.consultingEndTime);
+
+        if (
+            moment(consultingEnd, 'HH:mm').isSameOrBefore(moment(consultingStart, 'HH:mm'))
+        ) {
+            throw new BadRequestException(
+                'Consulting end time must be after start time.',
+            );
+        }
+
+        const duplicate = await this.availabilityRepository.findOne({
+            where: {
+                doctor: { id: doctorId },
+                date: dto.date ?? IsNull(),
+                weekday: dto.weekday ?? IsNull(),
+                session: dto.session,
+                consultingStartTime: consultingStart,
+                consultingEndTime: consultingEnd,
+            },
+        });
+
+        if (duplicate) {
+            throw new ConflictException(
+                'This availability already exists for the doctor.',
+            );
+        }
+
         const availability = this.availabilityRepository.create({
             ...dto,
+            consultingStartTime: consultingStart,
+            consultingEndTime: consultingEnd,
             doctor,
         });
 
         const saved = await this.availabilityRepository.save(availability);
 
-        const {
-            id,
-            date,
-            weekday,
-            session,
-            mode,
-            consultingStartTime,
-            consultingEndTime,
-        } = saved;
-
         return {
-            id,
-            date,
-            weekday,
-            session,
-            mode,
-            consultingStartTime,
-            consultingEndTime,
+            id: saved.id,
+            date: saved.date,
+            weekday: saved.weekday,
+            session: saved.session,
+            mode: saved.mode,
+            consultingStartTime: formatToAmPm(saved.consultingStartTime),
+            consultingEndTime: formatToAmPm(saved.consultingEndTime),
         };
-
     }
 
-    async createSlotsForAvailability(doctorId: number, availabilityId: number, dto: CreateWaveSlotsDto) {
+
+    async createSlotsForAvailability(
+        doctorId: number,
+        availabilityId: number,
+        dto: CreateWaveSlotsDto,
+    ) {
         const availability = await this.availabilityRepository.findOne({
             where: { id: availabilityId, doctor: { id: doctorId } },
             relations: ['doctor'],
         });
 
-        if (!availability) throw new NotFoundException('Availability not found or does not belong to you');
+        if (!availability)
+            throw new NotFoundException('Availability not found or does not belong to you');
 
         if (availability.mode !== 'wave') {
             throw new BadRequestException('Only wave mode allows multiple slots');
@@ -162,19 +129,51 @@ export class DoctorService {
             throw new BadRequestException('Slots must be a non-empty array');
         }
 
+        const consultingStart = moment(availability.consultingStartTime, 'HH:mm');
+        const consultingEnd = moment(availability.consultingEndTime, 'HH:mm');
 
-        const slots = dto.slots.map(s =>
+        dto.slots.forEach((s) => {
+            const normalizedStart = normalizeTo24Hour(s.startTime);
+            const normalizedEnd = normalizeTo24Hour(s.endTime);
+
+            const slotStart = moment(normalizedStart, 'HH:mm');
+            const slotEnd = moment(normalizedEnd, 'HH:mm');
+
+            if (!slotStart.isValid() || !slotEnd.isValid()) {
+                throw new BadRequestException(`Invalid slot time format: ${s.startTime} - ${s.endTime}`);
+            }
+
+            if (slotEnd.isSameOrBefore(slotStart)) {
+                throw new BadRequestException(
+                    `Slot end time [${formatToAmPm(normalizedEnd)}] must be after start time [${formatToAmPm(normalizedStart)}].`,
+                );
+            }
+
+            if (slotStart.isBefore(consultingStart) || slotEnd.isAfter(consultingEnd)) {
+                throw new BadRequestException(
+                    `Slot time [${formatToAmPm(normalizedStart)} - ${formatToAmPm(
+                        normalizedEnd,
+                    )}] must be within consulting hours [${formatToAmPm(
+                        availability.consultingStartTime,
+                    )} - ${formatToAmPm(availability.consultingEndTime)}].`,
+                );
+            }
+
+            s.startTime = normalizedStart;
+            s.endTime = normalizedEnd;
+        });
+
+        const slots = dto.slots.map((s) =>
             this.slotRepository.create({
                 ...s,
                 doctor: availability.doctor,
                 availability,
-                mode: 'wave'
-            })
+            }),
         );
+
         await this.slotRepository.save(slots);
         return { message: 'Slots created successfully', count: slots.length };
     }
-
 
     async getAvailabilities(doctorId: number) {
         const doctor = await this.doctorRepository.findOne({
@@ -186,15 +185,77 @@ export class DoctorService {
             throw new NotFoundException('Doctor not found');
         }
 
-        return doctor.availabilities.map((a) => ({
+        const availabilities = await this.availabilityRepository.find({
+            where: { doctor: { id: doctorId }, isActive: true }
+        });
+
+        return availabilities.map((a) => ({
             availabilty_id: a.id,
             date: a.date ?? null,
             weekday: a.weekday ?? null,
             session: a.session,
-            consultingStartTime: a.consultingStartTime,
-            consultingEndTime: a.consultingEndTime,
+            consultingStartTime: formatToAmPm(a.consultingStartTime),
+            consultingEndTime: formatToAmPm(a.consultingEndTime),
         }));
     }
 
-}
+    async deleteAvailability(doctorId: number, availabilityId: number) {
+        const availability = await this.availabilityRepository.findOne({
+            where: { id: availabilityId, doctor: { id: doctorId } },
+            relations: ['slots', 'doctor'],
+        });
+        if (!availability) {
+            throw new NotFoundException('Availability not found or does not belong to this doctor');
+        }
+        await this.availabilityRepository.remove(availability);
+        return { message: 'Availability and its slots deleted successfully', availabilityId };
+    }
 
+    async deleteSlot(doctorId: number, availabilityId: number, slotId: number) {
+        const slot = await this.slotRepository.findOne({
+            where: {
+                id: slotId,
+                availability: { id: availabilityId, doctor: { id: doctorId } }
+            },
+            relations: ['availability', 'availability.doctor'],
+        });
+        if (!slot) {
+            throw new NotFoundException('Slot not found or does not belong to this doctor');
+        }
+        await this.slotRepository.remove(slot);
+        return { message: 'Slot deleted successfully', slotId };
+    }
+
+    async toggleAvailability(doctorId: number, availabilityId: number, enable: boolean) {
+        const availability = await this.availabilityRepository.findOne({
+            where: { id: availabilityId, doctor: { id: doctorId } },
+            relations: ['slots'],
+        });
+        if (!availability) throw new NotFoundException('Availability not found');
+
+        availability.isActive = enable;
+        await this.availabilityRepository.save(availability);
+        await this.slotRepository.update(
+            { availability: { id: availabilityId } },
+            { isActive: enable }
+        );
+        return { message: `Availability and its slots ${enable ? 'enabled' : 'disabled'} successfully` };
+    }
+
+    async toggleSlot(doctorId: number, availabilityId: number, slotId: number, enable: boolean) {
+        const slot = await this.slotRepository.findOne({
+            where: {
+                id: slotId,
+                availability: { id: availabilityId, doctor: { id: doctorId } }
+            },
+            relations: ['availability', 'availability.doctor'],
+        });
+        if (!slot) {
+            throw new NotFoundException('Slot not found for this doctor and availability.');
+        }
+        slot.isActive = enable;
+        await this.slotRepository.save(slot);
+        return { message: `Slot ${slot.isActive ? 'enabled' : 'disabled'} successfully` };
+    }
+
+}

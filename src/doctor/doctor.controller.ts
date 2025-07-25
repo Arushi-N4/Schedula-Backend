@@ -1,9 +1,8 @@
-import { Controller, Get, Delete, Param, ParseIntPipe, Body, Post, Req, UseGuards, ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Delete, Param, ParseIntPipe, Body, Post, Req, Patch, UseGuards, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Doctor } from 'src/entities/doctor.entity';
 import { DoctorService } from './doctor.service';
-import { AddSlotDto } from 'src/auth/dto/add-slot.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { RoleGuard } from 'src/auth/role.guard';
 import { Roles } from 'src/auth/roles.decorator';
@@ -28,24 +27,6 @@ export class DoctorController {
         return this.doctorService.findOne(id);
     }
 
-    @UseGuards(AuthGuard('jwt'), RoleGuard)
-    @Roles('doctor')
-    @Post(':id/slots')
-    addSlot(@Param('id') id: number, @Body() dto: AddSlotDto) {
-        return this.doctorService.addSlot(id, dto);
-    }
-
-    @UseGuards(AuthGuard('jwt'), RoleGuard)
-    @Roles('doctor')
-    @Delete('me/slots/:slotId')
-    async deleteOwnSlot(
-        @Param('slotId', ParseIntPipe) slotId: number,
-        @Req() req: any
-    ) {
-        const doctorId = req.user.id;
-        return this.doctorService.deleteSlot(doctorId, slotId);
-    }
-
     @Get(':id/availabilities')
     async getDoctorAvailability(@Param('id', ParseIntPipe) id: number) {
         return this.doctorService.getAvailabilities(id);
@@ -58,11 +39,59 @@ export class DoctorController {
         return this.doctorService.createAvailability(id, dto);
     }
 
-    @Post('me/availability/:availabilityId/slots')
+    @Delete(':doctorId/availability/:availabilityId')
     @UseGuards(AuthGuard('jwt'), RoleGuard)
     @Roles('doctor')
-    createWaveSlots(@Param('availabilityId', ParseIntPipe) availabilityId: number, @Body() dto: CreateWaveSlotsDto, @Req() req) {
-        return this.doctorService.createSlotsForAvailability(req.user.id, availabilityId, dto);
+    async deleteAvailability(
+        @Param('doctorId') doctorId: number,
+        @Param('availabilityId') availabilityId: number,
+    ) {
+        return this.doctorService.deleteAvailability(+doctorId, +availabilityId);
+    }
+
+    @Post(':id/availability/:availabilityId/slots')
+    @UseGuards(AuthGuard('jwt'), RoleGuard)
+    @Roles('doctor')
+    createWaveSlots(
+        @Param('id', ParseIntPipe) id: number,
+        @Param('availabilityId', ParseIntPipe) availabilityId: number,
+        @Body() dto: CreateWaveSlotsDto
+    ) {
+        return this.doctorService.createSlotsForAvailability(id, availabilityId, dto);
+    }
+
+    @Delete(':id/availability/:availabilityId/slots/:slotId')
+    @UseGuards(AuthGuard('jwt'), RoleGuard)
+    @Roles('doctor')
+    async deleteSlot(
+        @Param('id') id: number,
+        @Param('availabilityId') availabilityId: number,
+        @Param('slotId') slotId: number,
+    ) {
+        return this.doctorService.deleteSlot(+id, +availabilityId, +slotId);
+    }
+
+    @Patch(':id/availability/:availabilityId/activestatus')
+    @UseGuards(AuthGuard('jwt'), RoleGuard)
+    @Roles('doctor')
+    async setAvailabilityStatus(
+        @Param('id', ParseIntPipe) id: number,
+        @Param('availabilityId', ParseIntPipe) availabilityId: number,
+        @Body('isActive') isActive: boolean,
+    ) {
+        return this.doctorService.toggleAvailability(id, availabilityId, isActive);
+    }
+
+    @Patch(':id/availability/:availabilityId/slots/:slotId/activestatus')
+    @UseGuards(AuthGuard('jwt'), RoleGuard)
+    @Roles('doctor')
+    async setSlotStatus(
+        @Param('id', ParseIntPipe) id: number,
+        @Param('availabilityId', ParseIntPipe) availabilityId: number,
+        @Param('slotId', ParseIntPipe) slotId: number,
+        @Body('isActive') isActive: boolean,
+    ) {
+        return this.doctorService.toggleSlot(id, availabilityId, slotId, isActive);
     }
 
 }
