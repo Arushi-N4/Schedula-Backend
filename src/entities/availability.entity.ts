@@ -1,0 +1,33 @@
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany } from 'typeorm';
+import { Doctor } from './doctor.entity';
+import { Slot } from './slot.entity';
+
+@Entity()
+export class Availability {
+    @PrimaryGeneratedColumn()
+    id: number;
+
+    @Column({ nullable: true })
+    date?: string;
+
+    @Column({ nullable: true })
+    weekday?: string;
+
+    @Column()
+    session: string;
+
+    @Column()
+    consultingStartTime: string;
+
+    @Column()
+    consultingEndTime: string;
+
+    @Column()
+    mode: 'stream' | 'wave';
+
+    @ManyToOne(() => Doctor, doctor => doctor.availabilities)
+    doctor: Doctor;
+
+    @OneToMany(() => Slot, slot => slot.availability)
+    slots: Slot[];
+}

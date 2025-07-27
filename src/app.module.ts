@@ -10,6 +10,10 @@ import { AuthService } from './auth/auth.service';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { DoctorModule } from './doctor/doctor.module';
+import { SlotModule } from './slot/slot.module';
+import { Slot } from './entities/slot.entity';
+import { Availability } from './entities/availability.entity';
+
 
 @Module({
   imports: [
@@ -27,13 +31,13 @@ import { DoctorModule } from './doctor/doctor.module';
         username: config.get('DB_USERNAME'),
         password: config.get('DB_PASSWORD'),
         database: config.get('DB_DATABASE'),
-        entities: [User, Doctor, Patient],
+        entities: [User, Doctor, Patient, Slot, Availability],
         synchronize: false,
       }),
       inject: [ConfigService],
     }),
     AuthModule,
-    UserModule, DoctorModule
+    UserModule, DoctorModule, SlotModule
   ],
   controllers: [AppController],
   providers: [AppService, AuthService],
