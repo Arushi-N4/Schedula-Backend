@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsEnum, IsInt, Min, IsDateString, IsOptional } from 'class-validator';
+import { IsNotEmpty, IsEnum, IsInt, Min, IsDateString, IsOptional, Matches } from 'class-validator';
 
 export enum SlotMode {
     WAVE = 'wave',
@@ -11,9 +11,11 @@ export class AddSlotDto {
     date?: string;
 
     @IsNotEmpty()
+    @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'startTime must be in HH:mm format' })
     startTime: string;
 
     @IsNotEmpty()
+    @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'endTime must be in HH:mm format' })
     endTime: string;
 
     @IsEnum(SlotMode)

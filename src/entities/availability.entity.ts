@@ -25,9 +25,12 @@ export class Availability {
     @Column()
     mode: 'stream' | 'wave';
 
+    @Column({ default: true })
+    isActive: boolean;
+
     @ManyToOne(() => Doctor, doctor => doctor.availabilities)
     doctor: Doctor;
 
-    @OneToMany(() => Slot, slot => slot.availability)
+    @OneToMany(() => Slot, slot => slot.availability, { cascade: true, onDelete: 'CASCADE' })
     slots: Slot[];
 }

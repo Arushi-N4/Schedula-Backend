@@ -1,36 +1,34 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Slot } from '../entities/slot.entity';
+import { Availability } from 'src/entities/availability.entity';
 import { Repository } from 'typeorm';
-
-export class SlotResponseDto {
-    slotid: number;
-    date: string;
-    startTime: string;
-    endTime: string;
-    mode: 'wave' | 'stream';
-    maxBookings: number;
-}
-
+import { formatToAmPm } from 'src/utils/time-format.util';
 
 @Injectable()
 export class SlotService {
     constructor(
-        @InjectRepository(Slot)
-        private slotRepo: Repository<Slot>,
+        @InjectRepository(Slot) private slotRepo: Repository<Slot>,
+        @InjectRepository(Availability) private availabilityRepository: Repository<Availability>
     ) { }
 
-    async getSlotsForDoctor(doctorId: number): Promise<SlotResponseDto[]> {
-        const slots = await this.slotRepo.find({
-            where: { doctor: { id: doctorId } },
+    async getSlotsForAvailability(doctorId: number, availabilityId: number) {
+        const availability = await this.availabilityRepository.findOne({
+            where: { id: availabilityId, doctor: { id: doctorId }, isActive: true },
+            relations: ['slots'],
         });
-        return slots.map((slot) => ({
-            slotid: slot.id,
-            date: slot.date!,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-            mode: slot.mode,
-            maxBookings: slot.maxBookings ?? 0,
+
+        if (!availability) {
+            throw new NotFoundException('Availability not found for this doctor');
+        }
+
+        const activeSlots = availability.slots.filter(slot => slot.isActive);
+
+        return activeSlots.map(slot => ({
+            slot_id: slot.id,
+            startTime: formatToAmPm(slot.startTime),
+            endTime: formatToAmPm(slot.endTime),
+            maxBookings: slot.maxBookings,
         }));
     }
 }
