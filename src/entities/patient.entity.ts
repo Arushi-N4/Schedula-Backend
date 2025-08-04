@@ -1,5 +1,6 @@
-import { Entity, PrimaryColumn, Column, OneToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryColumn, Column, OneToOne, JoinColumn, OneToMany } from 'typeorm';
 import { User } from './user.entity';
+import { Appointment } from './appointment.entity';
 
 export enum Gender {
     MALE = 'male',
@@ -30,4 +31,7 @@ export class Patient {
     @OneToOne(() => User)
     @JoinColumn({ name: 'id' })
     user: User;
+
+    @OneToMany(() => Appointment, (appointment) => appointment.patient)
+    appointments: Appointment[];
 }

@@ -6,7 +6,9 @@ export function formatToAmPm(time: string): string {
     const cleaned = time.replace(/\s?(AM|PM|am|pm)$/g, '');
     let parsed = parse(cleaned, 'HH:mm', new Date());
     if (!isValid(parsed)) {
-
+        parsed = parse(cleaned, 'HH:mm:ss', new Date());
+    }
+    if (!isValid(parsed)) {
         parsed = parse(time, 'h:mm a', new Date());
     }
     if (!isValid(parsed)) {
